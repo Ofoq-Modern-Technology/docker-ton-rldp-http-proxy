@@ -1,1 +1,4 @@
 *.env
+tonutils-proxy-cli-*
+global.config.json
+config.json

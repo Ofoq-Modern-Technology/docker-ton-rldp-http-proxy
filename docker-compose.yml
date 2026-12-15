@@ -1,13 +1,13 @@
-version: '3.8'
 services:
-  proxy-gateway:
-    image: tonnamespace/rldp-http-proxy
-    container_name: ton-proxy-gateway
+  ton-proxy:
+    image: tonnamespace/rldp-http-proxy:latest
+    container_name: ton-proxy
+    restart: unless-stopped
     ports:
-      - 3333:3333
       - 8080:8080
-    volumes:
-      - ./global.config.json:/ton-proxy/global.config.json
-      - ./keyring:/ton-proxy/keyring
-    env_file:
-      - main.env # will be created through prepare.sh
+    environment:
+      - VERBOSITY=2
+      - NO_HTTP=false
+    # Optional: use your own TON network config (e.g. with private liteservers)
+    # volumes:
+    #   - ./global.config.json:/ton-proxy/global.config.json:ro

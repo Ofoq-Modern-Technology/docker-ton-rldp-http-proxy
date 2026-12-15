@@ -1,48 +1,27 @@
-# Stage 1: Download & extract binaries
-FROM ubuntu:24.04 AS autobuilds
+FROM debian:bookworm-slim
 
-ENV DEBIAN_FRONTEND=noninteractive
-WORKDIR /app
+# Tonutils-Proxy publishes a Linux binary for amd64 only.
+# CI passes the newest release tag so a cached layer never pins an old binary.
+ARG TARGETARCH=amd64
+ARG TONUTILS_PROXY_VERSION=latest
 
 RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y \
-        wget unzip ca-certificates && \
-    rm -rf /var/lib/apt/lists/*
-
-RUN wget https://github.com/ton-blockchain/ton/releases/latest/download/ton-linux-x86_64.zip && \
-    unzip ton-linux-x86_64.zip && \
-    chmod +x generate-random-id rldp-http-proxy
-
-# Stage 2: Runtime
-FROM ubuntu:24.04
-
-ENV DEBIAN_FRONTEND=noninteractive
-
-# Install runtime dependencies + libfuse2 for AppImage support
-RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y \
-        ca-certificates \
-        curl \
-        libfuse2 && \
+    apt-get install --no-install-recommends -y ca-certificates wget && \
+    if [ "$TONUTILS_PROXY_VERSION" = "latest" ]; then \
+      URL="https://github.com/xssnick/Tonutils-Proxy/releases/latest/download/tonutils-proxy-cli-linux-${TARGETARCH}"; \
+    else \
+      URL="https://github.com/xssnick/Tonutils-Proxy/releases/download/${TONUTILS_PROXY_VERSION}/tonutils-proxy-cli-linux-${TARGETARCH}"; \
+    fi && \
+    wget -q "$URL" -O /usr/local/bin/tonutils-proxy && \
+    chmod +x /usr/local/bin/tonutils-proxy && \
+    apt-get purge -y wget && apt-get autoremove -y && \
     rm -rf /var/lib/apt/lists/*
 
 WORKDIR /ton-proxy
 
-# Copy binaries from builder stage
-COPY --from=autobuilds /app/generate-random-id /usr/local/bin/generate-random-id
-COPY --from=autobuilds /app/rldp-http-proxy /usr/local/bin/rldp-http-proxy
-
-# Copy entrypoint
 COPY entrypoint.sh /entrypoint.sh
-
-# Permissions (optional but good practice)
-RUN chmod +x /usr/local/bin/generate-random-id \
-            /usr/local/bin/rldp-http-proxy \
-            /entrypoint.sh
-
-# No USER directive → runs as root (as decided)
+RUN chmod +x /entrypoint.sh
 
 EXPOSE 8080
-EXPOSE 3333/udp
 
 ENTRYPOINT ["/entrypoint.sh"]
